@@ -6,6 +6,7 @@ import { KikurinG4 } from './car.js';
 import { CityWorld } from './world.js';
 import { GameUI } from './ui.js';
 import { EngineAudio } from './audio.js';
+import { installInputEnhancements } from './input-enhancements.js';
 
 class KikurinGame {
   constructor() {
@@ -13,6 +14,7 @@ class KikurinGame {
     this.isStarted = false;
     this.cameraMode = 0;
     this.cameraNames = ['CHASE CAM', 'HOOD CAM', 'FAR CAM'];
+    this.freeCamera = { enabled: false, yaw: 0, pitch: 0.42, distance: 9 };
     this.camPos = new THREE.Vector3(0, 5, 28);
     this.camLook = new THREE.Vector3(0, 1, 10);
     this.lastFrameTime = performance.now();
@@ -44,6 +46,7 @@ class KikurinGame {
       onToggleLights: () => this.toggleHeadlights(),
     });
 
+    installInputEnhancements(this);
     this.applySettings(this.ui.settings);
     window.addEventListener('resize', () => this._onResize());
     requestAnimationFrame((t) => this._loop(t));
@@ -136,7 +139,12 @@ class KikurinGame {
 
   cycleCamera() {
     this.cameraMode = (this.cameraMode + 1) % this.cameraNames.length;
-    this.ui.showCameraToast(this.cameraNames[this.cameraMode]);
+    if (this.cameraMode === 2) {
+      this.freeCamera.enabled = true;
+    } else {
+      this.freeCamera.enabled = false;
+    }
+    this.ui.showCameraToast(this.freeCamera.enabled ? 'FREE CAMERA' : this.cameraNames[this.cameraMode]);
   }
 
   toggleHeadlights() {

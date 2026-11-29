@@ -1,2 +1,2 @@
-// Keep the app entry point in sync with the script URL used by index.html.
-import '../main.js';
+// Keep camera swipe input behavior available to the live game entry point.
+import './input-enhancements.js';

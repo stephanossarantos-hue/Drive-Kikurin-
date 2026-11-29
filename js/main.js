@@ -1,2 +1,2 @@
-// Keep camera swipe input behavior available to the live game entry point.
-import './input-enhancements.js';
+// index.html loads this entry point; delegate to the game module in the repository root.
+import '../main.js';

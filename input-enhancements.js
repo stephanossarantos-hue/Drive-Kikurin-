@@ -23,7 +23,7 @@ export function installInputEnhancements(game) {
   if (gameplayPanel && !document.getElementById('set-touch-sensitivity')) {
     const row = document.createElement('div');
     row.className = 'setting-row';
-    row.innerHTML = '<div class="setting-info"><label for="set-touch-sensitivity">Screen / Camera Sensitivity</label><span>Swipe or drag to look around; adjust how quickly the view turns</span></div><div class="range-wrap"><input type="range" id="set-touch-sensitivity" min="0.5" max="2" step="0.1" value="1"><span id="val-touch-sensitivity" class="range-val">1.0x</span></div>';
+    row.innerHTML = '<div class="setting-info"><label for="set-touch-sensitivity">Screen / Camera Sensitivity</label><span>Swipe up, down, left or right to look around</span></div><div class="range-wrap"><input type="range" id="set-touch-sensitivity" min="0.5" max="2" step="0.1" value="1"><span id="val-touch-sensitivity" class="range-val">1.0x</span></div>';
     const controlsRow = document.getElementById('set-controls')?.closest('.setting-row');
     gameplayPanel.insertBefore(row, controlsRow || null);
     const slider = row.querySelector('#set-touch-sensitivity');
@@ -61,8 +61,8 @@ export function installInputEnhancements(game) {
     const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
     const pad = Array.from(pads || []).find((item) => item?.connected);
     controlsStatus.textContent = pad ? `PAD: ${pad.id.slice(0, 24)}` : 'CONTROLLER: NOT CONNECTED';
-
     if (!pad || (ui.settings.controlScheme !== 'gamepad' && ui.settings.controlScheme !== 'auto')) return input;
+
     const axis = Number(pad.axes?.[0]) || 0;
     const deadzone = 0.16;
     const steer = Math.abs(axis) < deadzone ? 0 : Math.sign(axis) * ((Math.abs(axis) - deadzone) / (1 - deadzone));
@@ -77,8 +77,7 @@ export function installInputEnhancements(game) {
     return input;
   };
 
-  // Listen on the canvas itself so swipes over the game view rotate the chase camera.
-  // The gestures remain available in chase/hood views; they are not limited to free-camera mode.
+  // Dragging the visible game canvas orbits the camera around the car on touch and mouse.
   const canvas = game.renderer.domElement;
   canvas.style.touchAction = 'none';
   let dragging = false;
@@ -86,10 +85,14 @@ export function installInputEnhancements(game) {
   let lastY = 0;
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button > 0 || event.target.closest('button, input, select, .modal-backdrop')) return;
+    if (!game.isStarted || ui.isPaused || ui.isSettingsOpen) return;
     dragging = true;
     lastX = event.clientX;
     lastY = event.clientY;
-    canvas.setPointerCapture?.(event.pointerId);
+    if (canvas.setPointerCapture) {
+      try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
+    }
+    event.preventDefault();
   });
   canvas.addEventListener('pointermove', (event) => {
     if (!dragging) return;
@@ -98,13 +101,21 @@ export function installInputEnhancements(game) {
     lastX = event.clientX;
     lastY = event.clientY;
     const sensitivity = Number(ui.settings.touchSensitivity) || 1;
+    game.freeCamera.enabled = true;
+    game.cameraMode = 2;
     game.freeCamera.yaw -= dx * 0.005 * sensitivity;
-    game.freeCamera.pitch = Math.max(-0.15, Math.min(1.05, game.freeCamera.pitch - dy * 0.004 * sensitivity));
+    game.freeCamera.pitch = Math.max(-0.15, Math.min(1.05, game.freeCamera.pitch - dy * 0.005 * sensitivity));
+    event.preventDefault();
   });
-  const stopDrag = () => { dragging = false; };
+  const stopDrag = (event) => {
+    dragging = false;
+    if (event?.pointerId !== undefined && canvas.hasPointerCapture?.(event.pointerId)) {
+      try { canvas.releasePointerCapture(event.pointerId); } catch (_) {}
+    }
+  };
   canvas.addEventListener('pointerup', stopDrag);
   canvas.addEventListener('pointercancel', stopDrag);
-  canvas.addEventListener('lostpointercapture', stopDrag);
+  canvas.addEventListener('lostpointercapture', () => { dragging = false; });
   canvas.addEventListener('wheel', (event) => {
     if (!game.freeCamera.enabled) return;
     event.preventDefault();

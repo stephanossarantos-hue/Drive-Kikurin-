@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="screen-orientation" content="landscape" />
+  <meta name="x5-orientation" content="landscape" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#07090f" />
+  <title>KIKURIN G4 // 3D Open-World Drive</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Portrait Orientation Warning Overlay -->
+  <div id="rotate-overlay" aria-hidden="true">
+    <div class="rotate-card">
+      <div class="phone-icon"></div>
+      <h2>ROTATE DEVICE TO LANDSCAPE</h2>
+      <p>Kikurin G4 requires horizontal widescreen orientation for optimal driving controls.</p>
+      <button id="btn-force-landscape" class="btn-accent">LOCK LANDSCAPE &amp; ENTER</button>
+    </div>
+  </div>
+
+  <!-- Splash / Start Screen -->
+  <div id="start-screen">
+    <div class="start-backdrop"></div>
+    <div class="start-content">
+      <div class="brand-badge">GT-SPEC PROTOTYPE // 04</div>
+      <h1 class="game-title">KIKURIN <span>G4</span></h1>
+      <p class="game-subtitle">OPEN-WORLD URBAN DRIVING SIMULATOR</p>
+      <div class="start-actions">
+        <button id="btn-start-drive" class="btn-primary">IGNITION &amp; DRIVE</button>
+        <button id="btn-start-settings" class="btn-secondary">SETTINGS</button>
+      </div>
+      <div class="controls-hint">
+        <span><b>WASD / ARROWS</b> Drive</span>
+        <span><b>SPACE</b> Handbrake / Drift</span>
+        <span><b>C</b> Camera</span>
+        <span><b>L</b> Lights</span>
+        <span><b>R</b> Reset</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <!-- Top Bar -->
+    <div class="hud-top">
+      <div class="hud-top-left">
+        <div id="perf-badge" class="glass-pill">
+          <span id="fps-counter">60 FPS</span>
+          <span id="mem-counter" class="hidden"> | 0 MB</span>
+        </div>
+        <div id="mode-badge" class="glass-pill accent-pill">ARCADE</div>
+        <div id="drift-badge" class="glass-pill drift-pill hidden">DRIFTING</div>
+      </div>
+
+      <div class="hud-top-center">
+        <div id="camera-toast" class="camera-toast hidden">CHASE CAM</div>
+      </div>
+
+      <div class="hud-top-right">
+        <button id="btn-lights" class="hud-icon-btn active" title="Toggle Headlights (L)" aria-label="Toggle Headlights">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M5 7h5a6 6 0 0 1 0 10H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/>
+            <line x1="15" y1="8" x2="21" y2="6"/>
+            <line x1="16" y1="12" x2="22" y2="12"/>
+            <line x1="15" y1="16" x2="21" y2="18"/>
+          </svg>
+        </button>
+        <button id="btn-camera" class="hud-icon-btn" title="Switch Camera (C)" aria-label="Switch Camera">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+        </button>
+        <button id="btn-reset" class="hud-icon-btn" title="Reset Car (R)" aria-label="Reset Car">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="1 4 1 10 7 10"/>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+          </svg>
+        </button>
+        <button id="btn-open-settings" class="hud-icon-btn settings-trigger" title="Settings (Esc)" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Touch Controls Layer -->
+    <div id="touch-controls">
+      <div class="touch-left">
+        <button id="touch-left" class="touch-btn steer-btn" aria-label="Steer Left">◀</button>
+        <button id="touch-right" class="touch-btn steer-btn" aria-label="Steer Right">▶</button>
+      </div>
+      <div class="touch-right">
+        <button id="touch-drift" class="touch-btn drift-btn" aria-label="Handbrake">DRIFT</button>
+        <button id="touch-brake" class="touch-btn brake-btn" aria-label="Brake or Reverse">BRAKE</button>
+        <button id="touch-gas" class="touch-btn gas-btn" aria-label="Accelerate">GAS</button>
+      </div>
+    </div>
+
+    <!-- Digital Cluster (Bottom Center-Right / Bottom) -->
+    <div id="cluster" class="hud-cluster">
+      <div class="rpm-bar-track">
+        <div id="rpm-bar-fill" class="rpm-bar-fill"></div>
+      </div>
+      <div class="cluster-readout">
+        <div class="gear-box">
+          <span class="cluster-label">GEAR</span>
+          <span id="gear-value">N</span>
+        </div>
+        <div class="speed-box">
+          <span id="speed-value">0</span>
+          <span id="speed-unit" class="cluster-label">KM/H</span>
+        </div>
+        <div class="car-tag">
+          <span class="car-model">KIKURIN G4</span>
+          <span id="heading-value" class="cluster-label">N 000°</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Comprehensive Tabbed Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="settings-title">VEHICLE &amp; SYSTEM SETTINGS</h2>
+          <p class="modal-subtitle">Changes apply in real-time and save automatically</p>
+        </div>
+        <button id="btn-close-settings" class="btn-close" aria-label="Close Settings">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Sidebar Tabs -->
+        <nav class="settings-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="graphics" role="tab" aria-selected="true">Graphics</button>
+          <button class="tab-btn" data-tab="performance" role="tab" aria-selected="false">Performance</button>
+          <button class="tab-btn" data-tab="gameplay" role="tab" aria-selected="false">Gameplay &amp; Physics</button>
+          <button class="tab-btn" data-tab="audio" role="tab" aria-selected="false">Audio</button>
+        </nav>
+
+        <!-- Tab Panels -->
+        <div class="settings-content">
+          <!-- GRAPHICS TAB -->
+          <section id="tab-graphics" class="tab-panel active">
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-quality">Quality Preset</label>
+                <span>Master visual fidelity preset</span>
+              </div>
+              <select id="set-quality" class="ui-select">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high" selected>High</option>
+                <option value="ultra">Ultra</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-shadows">Shadow Quality</label>
+                <span>Real-time directional &amp; vehicle shadows</span>
+              </div>
+              <select id="set-shadows" class="ui-select">
+                <option value="off">Off</option>
+                <option value="soft" selected>Soft (PCF)</option>
+                <option value="sharp">Sharp (High-Res)</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-res-scale">Render Resolution Scale</label>
+                <span>Lower values boost mobile frame rates</span>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="set-res-scale" min="0.5" max="1.0" step="0.05" value="1.0" />
+                <span id="val-res-scale" class="range-val">1.00x</span>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-fog-dist">Draw Distance &amp; Fog</label>
+                <span>Visible city horizon range</span>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="set-fog-dist" min="180" max="750" step="10" value="460" />
+                <span id="val-fog-dist" class="range-val">460m</span>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-time-of-day">Time of Day / Lighting</label>
+                <span>Atmosphere, sky dome &amp; city window glow</span>
+              </div>
+              <div class="segmented-control" id="set-time-of-day">
+                <button type="button" data-val="night" class="seg-btn active">Night</button>
+                <button type="button" data-val="sunset" class="seg-btn">Sunset</button>
+                <button type="button" data-val="day" class="seg-btn">Day</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- PERFORMANCE TAB -->
+          <section id="tab-performance" class="tab-panel">
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-fps-cap">Target FPS Cap</label>
+                <span>Limit frame rate to save battery on mobile</span>
+              </div>
+              <select id="set-fps-cap" class="ui-select">
+                <option value="30">30 FPS</option>
+                <option value="60" selected>60 FPS</option>
+                <option value="0">Unlimited (VSync)</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-bloom">Post-Processing Bloom</label>
+                <span>Neon reflections, headlight &amp; taillight glow</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="set-bloom" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-beams">Headlight Road Beams</label>
+                <span>Dynamic ground-illuminating spotlights</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="set-beams" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-show-stats">Show FPS &amp; Memory Stats</label>
+                <span>Display live frame rate &amp; heap telemetry</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="set-show-stats" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </section>
+
+          <!-- GAMEPLAY & PHYSICS TAB -->
+          <section id="tab-gameplay" class="tab-panel">
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-handling">Handling Mode</label>
+                <span>Tire grip curve and drift slip angle</span>
+              </div>
+              <select id="set-handling" class="ui-select">
+                <option value="arcade" selected>Arcade (Balanced)</option>
+                <option value="drift">Drift (Loose Rear)</option>
+                <option value="grip">Grip / Sim (High Downforce)</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-top-speed">Top Speed Multiplier</label>
+                <span>Scale Kikurin G4 powertrain output</span>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="set-top-speed" min="0.7" max="1.5" step="0.05" value="1.0" />
+                <span id="val-top-speed" class="range-val">1.00x</span>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-steer-sens">Steering Sensitivity</label>
+                <span>Turn-in response rate</span>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="set-steer-sens" min="0.5" max="1.8" step="0.05" value="1.0" />
+                <span id="val-steer-sens" class="range-val">1.00x</span>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-fov">Camera Field of View (FOV)</label>
+                <span>Base chase camera perspective angle</span>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="set-fov" min="50" max="90" step="1" value="65" />
+                <span id="val-fov" class="range-val">65°</span>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-controls">Control Scheme</label>
+                <span>Touch overlay visibility &amp; tilt steering</span>
+              </div>
+              <select id="set-controls" class="ui-select">
+                <option value="auto" selected>Auto (Touch on Mobile)</option>
+                <option value="buttons">On-Screen Touch Buttons</option>
+                <option value="tilt">Device Tilt + Touch Pedals</option>
+                <option value="keyboard">Keyboard Only (Hide Touch)</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-speed-unit">Speedometer Unit</label>
+                <span>Metric (KM/H) or Imperial (MPH)</span>
+              </div>
+              <div class="segmented-control" id="set-speed-unit">
+                <button type="button" data-val="kmh" class="seg-btn active">KM/H</button>
+                <button type="button" data-val="mph" class="seg-btn">MPH</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- AUDIO TAB -->
+          <section id="tab-audio" class="tab-panel">
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-master-vol">Master Volume</label>
+                <span>Overall Web Audio output level</span>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="set-master-vol" min="0" max="1" step="0.05" value="0.7" />
+                <span id="val-master-vol" class="range-val">70%</span>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-engine-sound">Procedural Engine Synth</label>
+                <span>Real-time Web Audio RPM &amp; tire screech synth</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="set-engine-sound" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="set-engine-vol">Engine Synth Volume</label>
+                <span>Exhaust &amp; turbo synthesizer mix</span>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="set-engine-vol" min="0" max="1" step="0.05" value="0.65" />
+                <span id="val-engine-vol" class="range-val">65%</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-reset-defaults" class="btn-ghost">RESTORE DEFAULTS</button>
+        <button id="btn-resume-game" class="btn-primary small">RESUME DRIVE</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
